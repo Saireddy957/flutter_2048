@@ -9,26 +9,32 @@ import 'animated_tile.dart';
 import 'button.dart';
 
 class TileBoardWidget extends ConsumerWidget {
-  const TileBoardWidget(
-      {super.key, required this.moveAnimation, required this.scaleAnimation});
+  const TileBoardWidget({
+    super.key, 
+    required this.moveAnimation, 
+    required this.scaleAnimation,
+    this.gridSize = 4,
+  });
 
   final CurvedAnimation moveAnimation;
   final CurvedAnimation scaleAnimation;
+  final int gridSize;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final board = ref.watch(boardManager);
+    final board = ref.watch(boardManager(gridSize));
 
-    //Decides the maximum size the Board can be based on the shortest size of the screen.
-    final size = max(
-        290.0,
-        min((MediaQuery.of(context).size.shortestSide * 0.90).floorToDouble(),
-            460.0));
-
-    //Decide the size of the tile based on the size of the board minus the space between each tile.
-    final sizePerTile = (size / 4).floorToDouble();
-    final tileSize = sizePerTile - 12.0 - (12.0 / 4);
-    final boardSize = sizePerTile * 4;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Use the available space from parent, with minimum and maximum limits
+        final availableSize = min(constraints.maxWidth, constraints.maxHeight);
+        final size = max(240.0, min(availableSize * 0.95, 480.0));
+        
+        //Decide the size of the tile based on the size of the board minus the space between each tile.
+        final sizePerTile = (size / gridSize).floorToDouble();
+        final tileSize = sizePerTile - 12.0 - (12.0 / gridSize);
+        final boardSize = gridSize * (tileSize + 12.0) + 12.0;
+    
     return SizedBox(
       width: boardSize,
       height: boardSize,
@@ -43,6 +49,7 @@ class TileBoardWidget extends ConsumerWidget {
               moveAnimation: moveAnimation,
               scaleAnimation: scaleAnimation,
               size: tileSize,
+              gridSize: gridSize,
               //In order to optimize performances and prevent unneeded re-rendering the actual tile is passed as child to the AnimatedTile
               //as the tile won't change for the duration of the movement (apart from it's position)
               child: Container(
@@ -56,7 +63,7 @@ class TileBoardWidget extends ConsumerWidget {
                   '${tile.value}',
                   style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 24.0,
+                      fontSize: 32.0,
                       color: tile.value < 8 ? textColor : textColorWhite),
                 )),
               ),
@@ -79,7 +86,7 @@ class TileBoardWidget extends ConsumerWidget {
                   ButtonWidget(
                     text: board.won ? 'New Game' : 'Try again',
                     onPressed: () {
-                      ref.read(boardManager.notifier).newGame();
+                      ref.read(boardManager(gridSize).notifier).newGame();
                     },
                   )
                 ],
@@ -87,6 +94,8 @@ class TileBoardWidget extends ConsumerWidget {
             ))
         ],
       ),
+    );
+      },
     );
   }
 }

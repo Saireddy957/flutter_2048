@@ -5,12 +5,14 @@ import '../const/colors.dart';
 import '../managers/board.dart';
 
 class ScoreBoard extends ConsumerWidget {
-  const ScoreBoard({super.key});
+  const ScoreBoard({super.key, this.gridSize = 4});
+  
+  final int gridSize;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final score = ref.watch(boardManager.select((board) => board.score));
-    final best = ref.watch(boardManager.select((board) => board.best));
+    final score = ref.watch(boardManager(gridSize).select((board) => board.score));
+    final best = ref.watch(boardManager(gridSize).select((board) => board.best));
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -48,7 +50,7 @@ class Score extends StatelessWidget {
       child: Column(children: [
         Text(
           label.toUpperCase(),
-          style: const TextStyle(fontSize: 18.0, color: color2),
+          style: const TextStyle(fontSize: 18.0, color: textColor),
         ),
         Text(
           score,

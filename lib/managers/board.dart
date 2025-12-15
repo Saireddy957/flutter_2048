@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_swipe_detector/flutter_swipe_detector.dart';
+import 'swipe_direction.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -12,14 +12,28 @@ import 'next_direction.dart';
 import 'round.dart';
 
 class BoardManager extends StateNotifier<Board> {
-  // We will use this list to retrieve the right index when user swipes up/down
-  // which will allow us to reuse most of the logic.
-  final verticalOrder = [12, 8, 4, 0, 13, 9, 5, 1, 14, 10, 6, 2, 15, 11, 7, 3];
+  // Grid size (4 for 4×4, 5 for 5×5, etc.)
+  final int gridSize;
+  late final List<int> verticalOrder;
+  late final int totalTiles;
 
   final StateNotifierProviderRef ref;
-  BoardManager(this.ref) : super(Board.newGame(0, [])) {
+  
+  BoardManager(this.ref, {this.gridSize = 4}) : super(Board.newGame(0, [])) {
+    totalTiles = gridSize * gridSize;
+    _initializeVerticalOrder();
     //Load the last saved state or start a new game.
     load();
+  }
+
+  void _initializeVerticalOrder() {
+    // Generate vertical order for dynamic grid size
+    verticalOrder = [];
+    for (int col = 0; col < gridSize; col++) {
+      for (int row = gridSize - 1; row >= 0; row--) {
+        verticalOrder.add(row * gridSize + col);
+      }
+    }
   }
 
   void load() async {
@@ -33,43 +47,56 @@ class BoardManager extends StateNotifier<Board> {
     state = box.get(0) ?? _newGame();
   }
 
-  // Create New Game state.
-  Board _newGame() {
-    return Board.newGame(state.best + state.score, [random([])]);
+  // Create New Game state with a configurable number of starting tiles.
+  Board _newGame([int startingTiles = 1, double fourChance = 0.0]) {
+    List<int> indexes = [];
+    List<Tile> tiles = [];
+    for (var i = 0; i < startingTiles; i++) {
+      var t = random(indexes, fourChance: fourChance);
+      indexes.add(t.index);
+      tiles.add(t);
+    }
+    return Board.newGame(state.best + state.score, tiles);
   }
 
-  // Start New Game
+  // Start New Game with default starting tiles (1)
   void newGame() {
     state = _newGame();
   }
 
-  // Check whether the indexes are in the same row or column in the board.
-  bool _inRange(index, nextIndex) {
-    return index < 4 && nextIndex < 4 ||
-        index >= 4 && index < 8 && nextIndex >= 4 && nextIndex < 8 ||
-        index >= 8 && index < 12 && nextIndex >= 8 && nextIndex < 12 ||
-        index >= 12 && nextIndex >= 12;
+  // Start New Game with specified starting tiles
+  void newGameWithStartingTiles(int startingTiles, {double fourChance = 0.0}) {
+    state = _newGame(startingTiles, fourChance);
   }
 
-  Tile _calculate(Tile tile, List<Tile> tiles, direction) {
+  // Check whether the indexes are in the same row or column in the board.
+  bool _inRange(index, nextIndex) {
+    // Calculate which row each index belongs to
+    int indexRow = index ~/ gridSize;
+    int nextIndexRow = nextIndex ~/ gridSize;
+    
+    // Both indexes should be in the same row
+    return indexRow == nextIndexRow;
+  }
+
+  Tile _calculate(Tile tile, List<Tile> tiles, SwipeDirection direction) {
     bool asc =
         direction == SwipeDirection.left || direction == SwipeDirection.up;
     bool vert =
         direction == SwipeDirection.up || direction == SwipeDirection.down;
     // Get the first index from the left in the row
-    // Example: for left swipe that can be: 0, 4, 8, 12
-    // for right swipe that can be: 3, 7, 11, 15
+    // Example: for left swipe that can be: 0, gridSize, gridSize*2, gridSize*3
+    // for right swipe that can be: gridSize-1, gridSize*2-1, gridSize*3-1, gridSize*4-1
     // depending which row in the column in the board we need
     // let's say the title.index = 6 (which is the 3rd tile from the left and 2nd from right side, in the second row)
     // ceil means it will ALWAYS round up to the next largest integer
     // NOTE: don't confuse ceil it with floor or round as even if the value is 2.1 output would be 3.
-    // ((6 + 1) / 4) = 1.75
-    // Ceil(1.75) = 2
-    // If it's ascending: 2 * 4 – 4 = 4, which is the first index from the left side in the second row
-    // If it's descending: 2 * 4 – 1 = 7, which is the last index from the left side and first index from the right side in the second row
+    // ((6 + 1) / gridSize) = varies by grid size
+    // If it's ascending: row * gridSize, which is the first index from the left side in that row
+    // If it's descending: row * gridSize + (gridSize - 1), which is the last index from the left side and first index from the right side in that row
     // If user swipes vertically use the verticalOrder list to retrieve the up/down index else use the existing index
     int index = vert ? verticalOrder[tile.index] : tile.index;
-    int nextIndex = ((index + 1) / 4).ceil() * 4 - (asc ? 4 : 1);
+    int nextIndex = ((index + 1) / gridSize).ceil() * gridSize - (asc ? gridSize : 1);
 
     // If the list of the new tiles to be rendered is not empty get the last tile
     // and if that tile is in the same row as the curren tile set the next index for the current tile to be after the last tile
@@ -137,14 +164,15 @@ class BoardManager extends StateNotifier<Board> {
   }
 
   // Generates tiles at random place on the board
-  Tile random(List<int> indexes) {
+  Tile random(List<int> indexes, {double fourChance = 0.0}) {
     var i = 0;
     var rng = Random();
     do {
-      i = rng.nextInt(16);
+      i = rng.nextInt(totalTiles);
     } while (indexes.contains(i));
 
-    return Tile(const Uuid().v4(), 2, i);
+    final value = rng.nextDouble() < fourChance ? 4 : 2;
+    return Tile(const Uuid().v4(), value, i);
   }
 
   //Merge tiles
@@ -196,7 +224,7 @@ class BoardManager extends StateNotifier<Board> {
     List<Tile> tiles = [];
 
     //If there is no more empty place on the board
-    if (state.tiles.length == 16) {
+    if (state.tiles.length == totalTiles) {
       state.tiles.sort(((a, b) => a.index.compareTo(b.index)));
 
       for (int i = 0, l = state.tiles.length; i < l; i++) {
@@ -207,7 +235,7 @@ class BoardManager extends StateNotifier<Board> {
           gameWon = true;
         }
 
-        var x = (i - (((i + 1) / 4).ceil() * 4 - 4));
+        var x = (i - (((i + 1) / gridSize).ceil() * gridSize - gridSize));
 
         if (x > 0 && i - 1 >= 0) {
           //If tile can be merged with left tile then game is not lost.
@@ -217,7 +245,7 @@ class BoardManager extends StateNotifier<Board> {
           }
         }
 
-        if (x < 3 && i + 1 < l) {
+        if (x < gridSize - 1 && i + 1 < l) {
           //If tile can be merged with right tile then game is not lost.
           var right = state.tiles[i + 1];
           if (tile.value == right.value) {
@@ -225,17 +253,17 @@ class BoardManager extends StateNotifier<Board> {
           }
         }
 
-        if (i - 4 >= 0) {
+        if (i - gridSize >= 0) {
           //If tile can be merged with above tile then game is not lost.
-          var top = state.tiles[i - 4];
+          var top = state.tiles[i - gridSize];
           if (tile.value == top.value) {
             gameOver = false;
           }
         }
 
-        if (i + 4 < l) {
+        if (i + gridSize < l) {
           //If tile can be merged with the bellow tile then game is not lost.
-          var bottom = state.tiles[i + 4];
+          var bottom = state.tiles[i + gridSize];
           if (tile.value == bottom.value) {
             gameOver = false;
           }
@@ -286,21 +314,22 @@ class BoardManager extends StateNotifier<Board> {
   }
 
   //Move the tiles using the arrow keys on the keyboard.
-  bool onKey(RawKeyEvent event) {
-    SwipeDirection? direction;
-    if (event.isKeyPressed(LogicalKeyboardKey.arrowRight)) {
-      direction = SwipeDirection.right;
-    } else if (event.isKeyPressed(LogicalKeyboardKey.arrowLeft)) {
-      direction = SwipeDirection.left;
-    } else if (event.isKeyPressed(LogicalKeyboardKey.arrowUp)) {
-      direction = SwipeDirection.up;
-    } else if (event.isKeyPressed(LogicalKeyboardKey.arrowDown)) {
-      direction = SwipeDirection.down;
-    }
-
-    if (direction != null) {
-      move(direction);
-      return true;
+  bool onKey(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      final key = event.logicalKey;
+      if (key == LogicalKeyboardKey.arrowRight) {
+        move(SwipeDirection.right);
+        return true;
+      } else if (key == LogicalKeyboardKey.arrowLeft) {
+        move(SwipeDirection.left);
+        return true;
+      } else if (key == LogicalKeyboardKey.arrowUp) {
+        move(SwipeDirection.up);
+        return true;
+      } else if (key == LogicalKeyboardKey.arrowDown) {
+        move(SwipeDirection.down);
+        return true;
+      }
     }
     return false;
   }
@@ -318,6 +347,6 @@ class BoardManager extends StateNotifier<Board> {
   }
 }
 
-final boardManager = StateNotifierProvider<BoardManager, Board>((ref) {
-  return BoardManager(ref);
+final boardManager = StateNotifierProvider.family<BoardManager, Board, int>((ref, gridSize) {
+  return BoardManager(ref, gridSize: gridSize);
 });

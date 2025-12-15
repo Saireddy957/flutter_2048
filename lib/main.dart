@@ -5,7 +5,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'models/board_adapter.dart';
 
-import 'game.dart';
+import 'home/game_hub_screen.dart';
 
 void main() async {
   //Allow only portrait mode on Android & iOS
@@ -18,8 +18,8 @@ void main() async {
   Hive.registerAdapter(BoardAdapter());
   runApp(const ProviderScope(
     child: MaterialApp(
-      title: '2048',
-      home: Game(),
+      title: 'Game Hub',
+      home: GameHubScreen(),
     ),
   ));
 }

@@ -4,34 +4,39 @@ import 'package:flutter/material.dart';
 import '../const/colors.dart';
 
 class EmptyBoardWidget extends StatelessWidget {
-  const EmptyBoardWidget({super.key});
+  const EmptyBoardWidget({super.key, this.gridSize = 4});
+
+  final int gridSize;
 
   @override
   Widget build(BuildContext context) {
-    //Decides the maximum size the Board can be based on the shortest size of the screen.
-    final size = max(
-        290.0,
-        min((MediaQuery.of(context).size.shortestSide * 0.90).floorToDouble(),
-            460.0));
-
-    //Decide the size of the tile based on the size of the board minus the space between each tile.
-    final sizePerTile = (size / 4).floorToDouble();
-    final tileSize = sizePerTile - 12.0 - (12.0 / 4);
-    final boardSize = sizePerTile * 4;
+    //Get available space from parent
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Use the available space from parent, with minimum and maximum limits
+        final availableSize = min(constraints.maxWidth, constraints.maxHeight);
+        final size = max(240.0, min(availableSize * 0.95, 480.0));
+        
+        //Decide the size of the tile based on the size of the board minus the space between each tile.
+        final sizePerTile = (size / gridSize).floorToDouble();
+        final tileSize = sizePerTile - 12.0 - (12.0 / gridSize);
+        final boardSize = gridSize * (tileSize + 12.0) + 12.0;
+        final totalTiles = gridSize * gridSize;
+    
     return Container(
       width: boardSize,
       height: boardSize,
       decoration: BoxDecoration(
           color: boardColor, borderRadius: BorderRadius.circular(6.0)),
       child: Stack(
-        children: List.generate(16, (i) {
-          //Render the empty board in 4x4 GridView
-          var x = ((i + 1) / 4).ceil();
-          var y = x - 1;
-
-          var top = y * (tileSize) + (x * 12.0);
-          var z = (i - (4 * y));
-          var left = z * (tileSize) + ((z + 1) * 12.0);
+        children: List.generate(totalTiles, (i) {
+          //Calculate row and column for proper positioning
+          int row = i ~/ gridSize;
+          int col = i % gridSize;
+          
+          // Calculate position with proper spacing
+          var top = row * (tileSize + 12.0) + 12.0;
+          var left = col * (tileSize + 12.0) + 12.0;
 
           return Positioned(
             top: top,
@@ -46,6 +51,8 @@ class EmptyBoardWidget extends StatelessWidget {
           );
         }),
       ),
+    );
+      },
     );
   }
 }

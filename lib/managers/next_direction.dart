@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_swipe_detector/flutter_swipe_detector.dart';
+import 'swipe_direction.dart';
 
 /*
 In case user swipes too fast we prevent for the next round to start until the current round finishes, we do that using the RoundManager,
@@ -9,7 +9,7 @@ that way we will prevent the user feeling like the game is lag-ish or slow.
 class NextDirectionManager extends StateNotifier<SwipeDirection?> {
   NextDirectionManager() : super(null);
 
-  void queue(direction) {
+  void queue(SwipeDirection direction) {
     state = direction;
   }
 

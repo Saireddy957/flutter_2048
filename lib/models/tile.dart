@@ -18,29 +18,29 @@ class Tile {
   Tile(this.id, this.value, this.index, {this.nextIndex, this.merged = false});
 
   //Calculate the current top position based on the current index
-  double getTop(double size) {
-    var i = ((index + 1) / 4).ceil();
-    return ((i - 1) * size) + (12.0 * i);
+  double getTop(double size, [int gridSize = 4]) {
+    int row = index ~/ gridSize;
+    return row * (size + 12.0) + 12.0;
   }
 
   //Calculate the current left position based on the current index
-  double getLeft(double size) {
-    var i = (index - (((index + 1) / 4).ceil() * 4 - 4));
-    return (i * size) + (12.0 * (i + 1));
+  double getLeft(double size, [int gridSize = 4]) {
+    int col = index % gridSize;
+    return col * (size + 12.0) + 12.0;
   }
 
   //Calculate the next top position based on the next index
-  double? getNextTop(double size) {
+  double? getNextTop(double size, [int gridSize = 4]) {
     if (nextIndex == null) return null;
-    var i = ((nextIndex! + 1) / 4).ceil();
-    return ((i - 1) * size) + (12.0 * i);
+    int row = nextIndex! ~/ gridSize;
+    return row * (size + 12.0) + 12.0;
   }
 
   //Calculate the next top position based on the next index
-  double? getNextLeft(double size) {
+  double? getNextLeft(double size, [int gridSize = 4]) {
     if (nextIndex == null) return null;
-    var i = (nextIndex! - (((nextIndex! + 1) / 4).ceil() * 4 - 4));
-    return (i * size) + (12.0 * (i + 1));
+    int col = nextIndex! % gridSize;
+    return col * (size + 12.0) + 12.0;
   }
 
   //Create an immutable copy of the tile
